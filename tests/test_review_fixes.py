@@ -121,3 +121,27 @@ async def test_a_failed_submission_is_not_recorded_as_sent(
     coordinator.api.async_set_index = AsyncMock(return_value={"status": "0", "httpCode": "200"})
     await press()
     assert store.already_submitted(NLC, point.pac_end)
+
+
+@pytest.mark.parametrize(("seen", "expected"), [(728.0, 700.0), (650.0, 728.0)])
+async def test_after_a_restart_only_a_newer_index_replaces_a_low_value(
+    hass: HomeAssistant, loaded, seen, expected
+):
+    from unittest.mock import AsyncMock, MagicMock
+
+    from homeassistant.core import State
+
+    from custom_components.electrica.number import ElectricaReadingNumber
+
+    coordinator = loaded.runtime_data
+    coordinator.data[NLC].readings[-1].index = 728.0
+    number = ElectricaReadingNumber(coordinator, loaded, NLC)
+    number.async_get_last_state = AsyncMock(
+        return_value=State("number.x", "700", {"last_known_index": seen})
+    )
+    await number.async_added_to_hass()
+    assert number.native_value == expected
+
+    number.async_write_ha_state = MagicMock()
+    await number.async_set_native_value(801.7)
+    assert number.native_value == 801

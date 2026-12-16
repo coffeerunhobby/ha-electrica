@@ -72,17 +72,23 @@ class ElectricaReadingNumber(ElectricaPointEntity, RestoreEntity, NumberEntity):
             except (TypeError, ValueError):
                 self._value = None
         # Seed with the last known meter index so the user edits from a sensible
-        # starting point rather than zero, or than a value the meter has passed.
+        # starting point rather than zero. A restored value behind it is replaced
+        # only when the index is newer than the one it was typed against: a value
+        # typed too low stays, and the button refuses it.
         point = (self._coordinator.data or {}).get(self._nlc)
         if point and point.latest_reading and point.latest_reading.index:
-            self._value = max(self._value or 0, float(point.latest_reading.index))
+            index = float(point.latest_reading.index)
+            seen = last.attributes.get("last_known_index") if last else None
+            if self._value is None or (self._value < index and seen != index):
+                self._value = index
 
     @property
     def native_value(self) -> float | None:
         return self._value
 
     async def async_set_native_value(self, value: float) -> None:
-        self._value = value
+        # Electrica takes whole kWh: show the number that will be sent.
+        self._value = float(int(value))
         self.async_write_ha_state()
 
     @property
