@@ -123,3 +123,15 @@ def test_due_date_picks_the_earliest_unpaid_invoice():
     )
     # The later invoice is newer, but the earlier deadline is the one that counts.
     assert _due_datetime(point).date() == date(2026, 7, 29)
+
+
+@pytest.mark.parametrize(("amount", "on"), [(15.15, True), (0.0, False)])
+def test_an_unpaid_invoice_is_red_before_its_due_date(amount, on):
+    sensor, point = _binary("unpaid_invoice"), _point(unpaid=amount)
+    assert sensor.device_class is BinarySensorDeviceClass.PROBLEM
+    assert sensor.value_fn(point) is on
+    assert sensor.attrs_fn(point) == {
+        "amount_due": amount,
+        "unpaid_invoices": int(on),
+        "next_due_date": "2026-07-29" if on else None,
+    }

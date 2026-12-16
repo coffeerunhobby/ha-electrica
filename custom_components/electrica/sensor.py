@@ -47,31 +47,18 @@ class ElectricaSensorDescription(SensorEntityDescription):
     icon_fn: Callable[[PointData], str | None] | None = None
 
 
-def _next_due_date(point: PointData) -> date | None:
-    """The next payment deadline: the earliest **unpaid** invoice's due date.
-
-    ``None`` once everything is settled. Reporting the latest invoice's date
-    regardless of payment made a fully paid account read as "23 hours ago",
-    which looks like a missed payment when nothing is owed.
-    """
-    dated = [inv for inv in point.unpaid_invoices if inv.due_date]
-    if not dated:
-        return None
-    return min(dated, key=lambda inv: inv.due_date).due_date
-
-
 def _today() -> date:
     return dt_util.now().date()
 
 
 def _due_datetime(point: PointData) -> datetime | None:
-    """:func:`_next_due_date` as a timezone-aware datetime.
+    """The next payment deadline as a timezone-aware datetime.
 
     Reported as a ``timestamp`` sensor so Home Assistant renders it as
     "in 3 days" / "5 days ago", making a real deadline obvious without any
     frontend styling, which an integration cannot control.
     """
-    due = _next_due_date(point)
+    due = point.next_due_date
     if due is None:
         return None
     return datetime.combine(due, time.min).replace(tzinfo=dt_util.DEFAULT_TIME_ZONE)
@@ -157,7 +144,7 @@ SENSORS: tuple[ElectricaSensorDescription, ...] = (
         translation_key="due_date",
         icon="mdi:calendar-clock",
         # ISO text form of the next payment deadline.
-        value_fn=lambda p: _iso(_next_due_date(p)),
+        value_fn=lambda p: _iso(p.next_due_date),
         icon_fn=_due_icon,
     ),
     ElectricaSensorDescription(

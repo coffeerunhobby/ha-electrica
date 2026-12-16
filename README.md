@@ -67,6 +67,7 @@ Fiecare **loc de consum (NLC)** este un dispozitiv separat.
 | `Amount due` | Sold de plată (RON); atribute: factură curentă, istoric |
 | `Last invoice` | Valoarea ultimei facturi (RON) |
 | `Due date` | Scadența ultimei facturi |
+| `Unpaid invoice` | Senzor binar, roșu cât timp există o factură neachitată |
 | `Overdue` | `yes` / `no` — o factură neachitată a trecut de scadență |
 | `Meter index` | Indexul contorului (kWh); atribute: toate citirile reale |
 | `Self-reading window` | `open` / `closed` + perioada de autocitire |

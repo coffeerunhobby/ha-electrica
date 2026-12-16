@@ -2,4 +2,4 @@
 # The client, parser and their tests live in the aioelectricaromania library.
 pytest-homeassistant-custom-component
 # The integration's own requirement (manifest.json); keep the pins in step.
-aioelectricaromania==1.0.2
+aioelectricaromania==1.1.0

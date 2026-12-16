@@ -58,6 +58,18 @@ BINARY_SENSORS: tuple[ElectricaBinaryDescription, ...] = (
         },
     ),
     ElectricaBinaryDescription(
+        # On from the moment an invoice is issued until it is paid.
+        key="unpaid_invoice",
+        translation_key="unpaid_invoice",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value_fn=lambda p: bool(p.unpaid_invoices),
+        attrs_fn=lambda p: {
+            "amount_due": p.amount_due,
+            "unpaid_invoices": len(p.unpaid_invoices),
+            "next_due_date": p.next_due_date.isoformat() if p.next_due_date else None,
+        },
+    ),
+    ElectricaBinaryDescription(
         key="self_reading_open",
         translation_key="self_reading_open",
         icon="mdi:calendar-check",

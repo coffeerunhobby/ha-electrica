@@ -88,6 +88,9 @@
       }
     },
     "binary_sensor": {
+      "unpaid_invoice": {
+        "name": "Unpaid invoice"
+      },
       "overdue": {
         "name": "Overdue"
       },
