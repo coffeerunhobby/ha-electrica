@@ -209,10 +209,11 @@ class ElectricaCoordinator(DataUpdateCoordinator[dict[str, PointData]]):
         """Fetch everything for one consumption point."""
         data = await api.async_get_point(point, hierarchy)
         all_invoices = invoices_by_client.get(point.client_code) or []
-        # Invoices carry the NLC they belong to; when several NLCs share a
-        # client code, keep only this point's (fall back to all if unset).
+        # Invoices name the NLC they belong to; only when none does are they
+        # all taken for this point's.
         own = [i for i in all_invoices if i.nlc and str(i.nlc) == point.nlc]
-        data.invoices = own or all_invoices
+        named = any(i.nlc for i in all_invoices)
+        data.invoices = own if named else all_invoices
         data.payments = payments_by_client.get(point.client_code) or []
         return data
 

@@ -7,6 +7,7 @@ and only then submitted deliberately.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from homeassistant.components.number import NumberEntity, NumberMode
@@ -68,7 +69,7 @@ class ElectricaReadingNumber(ElectricaPointEntity, RestoreEntity, NumberEntity):
         await super().async_added_to_hass()
         if (last := await self.async_get_last_state()) is not None:
             try:
-                self._value = float(last.state)
+                self._value = float(int(float(last.state)))
             except (TypeError, ValueError):
                 self._value = None
         # Seed with the last known meter index so the user edits from a sensible
@@ -80,7 +81,7 @@ class ElectricaReadingNumber(ElectricaPointEntity, RestoreEntity, NumberEntity):
             index = float(point.latest_reading.index)
             seen = last.attributes.get("last_known_index") if last else None
             if self._value is None or (self._value < index and seen != index):
-                self._value = index
+                self._value = float(math.ceil(index))
 
     @property
     def native_value(self) -> float | None:

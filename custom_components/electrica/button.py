@@ -18,6 +18,7 @@ reading is a typo, and sending one to Electrica would produce a wrong bill.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from aioelectricaromania import ElectricaConnectionError, ElectricaError
@@ -78,6 +79,8 @@ class ElectricaSubmitReadingButton(ElectricaPointEntity, ButtonEntity):
         self._init_point(coordinator, config_entry, nlc)
         self._attr_unique_id = f"{self._device_id}_submit_reading"
         self.entity_id = self._build_entity_id("button", "submit_reading")
+        # Two quick presses must not both get past the once-per-window check.
+        self._lock = asyncio.Lock()
 
     @property
     def available(self) -> bool:
@@ -108,6 +111,10 @@ class ElectricaSubmitReadingButton(ElectricaPointEntity, ButtonEntity):
         }
 
     async def async_press(self) -> None:
+        async with self._lock:
+            await self._async_press()
+
+    async def _async_press(self) -> None:
         point = self._point
         store = self._coordinator.reading_store
         if point is None or store is None:
@@ -128,33 +135,37 @@ class ElectricaSubmitReadingButton(ElectricaPointEntity, ButtonEntity):
                 "Set the index on the 'Reading to submit' entity first"
             )
 
-        # Validate against official *and* previously recorded local readings.
-        history = merge_readings(point.readings, store.local_readings(self._nlc))
+        today = dt_util.now().date()
+
+        # Validate against official *and* previously recorded local readings, but
+        # not today's own: this one replaces it, so a typo can be corrected.
+        earlier = [
+            r for r in store.local_readings(self._nlc) if r.get("date") != today.isoformat()
+        ]
+        history = merge_readings(point.readings, earlier)
         ok, error = validate_new_index(index, history)
         if not ok:
             raise HomeAssistantError(error or "Invalid index")
 
-        today = dt_util.now().date()
+        window_open = point.self_read_open(today)
+        already = store.already_submitted(self._nlc, point.pac_end)
+        api = self._coordinator.api
+        if window_open and not already:
+            if not point.meter_serial:
+                raise HomeAssistantError("Meter serial is unknown — cannot submit")
+            if api is None:
+                raise HomeAssistantError("Electrica API client is not ready")
 
         # 1. Always record locally — this is what feeds the consumption graph.
         store.record_local(self._nlc, index, today)
 
         # 2. Submit to Electrica only when it will actually be accepted.
-        window_open = point.self_read_open(today)
-        already = store.already_submitted(self._nlc, point.pac_end)
         submitted = False
-
-        if window_open and not already:
-            if not point.meter_serial:
-                raise HomeAssistantError("Meter serial is unknown — cannot submit")
+        if window_open and not already and api is not None:
             last = point.latest_reading
             register = (
                 last.register if last and last.register else None
             ) or DEFAULT_REGISTER_CODE
-            api = self._coordinator.api
-            if api is None:
-                raise HomeAssistantError("Electrica API client is not ready")
-
             try:
                 await api.async_set_index(
                     self._nlc, point.meter_serial, register, int(index)

@@ -145,3 +145,68 @@ async def test_after_a_restart_only_a_newer_index_replaces_a_low_value(
     number.async_write_ha_state = MagicMock()
     await number.async_set_native_value(801.7)
     assert number.native_value == 801
+
+
+async def test_two_quick_presses_send_one_reading(hass: HomeAssistant, loaded):
+    import asyncio
+
+    from homeassistant.util import dt as dt_util
+
+    coordinator = loaded.runtime_data
+    point = coordinator.data[NLC]
+    today = dt_util.now().date()
+    point.pac_start, point.pac_end = today - timedelta(days=1), today + timedelta(days=1)
+    sent = []
+
+    async def slow(*args):
+        sent.append(args[-1])
+        await asyncio.sleep(0.02)
+        return {"httpCode": "200"}
+
+    coordinator.api.async_set_index = slow
+
+    async def press(value):
+        await hass.services.async_call(
+            "number", "set_value",
+            {"entity_id": f"number.{DOMAIN}_{NLC}_reading_to_submit", "value": value}, blocking=True,
+        )
+        await hass.services.async_call(
+            "button", "press", {"entity_id": f"button.{DOMAIN}_{NLC}_submit_reading"}, blocking=True
+        )
+
+    await asyncio.gather(press(800), press(800))
+    assert sent == [800]
+
+
+async def test_a_typo_can_be_corrected_the_same_day(hass: HomeAssistant, loaded):
+    async def press(value):
+        await hass.services.async_call(
+            "number", "set_value",
+            {"entity_id": f"number.{DOMAIN}_{NLC}_reading_to_submit", "value": value}, blocking=True,
+        )
+        await hass.services.async_call(
+            "button", "press", {"entity_id": f"button.{DOMAIN}_{NLC}_submit_reading"}, blocking=True
+        )
+
+    await press(8000)
+    await press(800)
+    readings = loaded.runtime_data.reading_store.local_readings(NLC)
+    assert [r["index"] for r in readings] == [800.0]
+
+
+async def test_a_point_without_invoices_does_not_get_its_neighbours(loaded):
+    from types import SimpleNamespace
+
+    from aioelectricaromania import Invoice, PointData
+
+    async def get_point(point, _hierarchy):
+        return PointData(nlc=point.nlc, client_code=point.client_code)
+
+    def invoice(nlc):
+        return Invoice("1", "F1", None, None, 10.0, 10.0, "neachitat", nlc=nlc)
+
+    api = SimpleNamespace(async_get_point=get_point)
+    point = SimpleNamespace(nlc="B", client_code="C")
+    fetch = loaded.runtime_data._fetch_point
+    assert (await fetch(api, point, {}, {"C": [invoice("A")]}, {})).invoices == []
+    assert len((await fetch(api, point, {}, {"C": [invoice(None)]}, {})).invoices) == 1
