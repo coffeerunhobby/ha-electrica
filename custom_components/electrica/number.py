@@ -71,13 +71,11 @@ class ElectricaReadingNumber(ElectricaPointEntity, RestoreEntity, NumberEntity):
                 self._value = float(last.state)
             except (TypeError, ValueError):
                 self._value = None
-        if self._value is None:
-            # Seed with the last known meter index so the user edits from a
-            # sensible starting point rather than zero.
-            point = (self._coordinator.data or {}).get(self._nlc)
-            if point and point.latest_reading and point.latest_reading.index:
-                self._value = float(point.latest_reading.index)
-
+        # Seed with the last known meter index so the user edits from a sensible
+        # starting point rather than zero, or than a value the meter has passed.
+        point = (self._coordinator.data or {}).get(self._nlc)
+        if point and point.latest_reading and point.latest_reading.index:
+            self._value = max(self._value or 0, float(point.latest_reading.index))
 
     @property
     def native_value(self) -> float | None:
