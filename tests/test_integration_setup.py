@@ -102,14 +102,8 @@ INVOICES = _wrap(
 )
 
 
-class _StubApi:
-    """Stands in for the HTTP client; everything downstream is the real code."""
-
-    # The real point-discovery walker: only transport is stubbed.
-    extract_points = ElectricaApiClient.extract_points
-
-    def __init__(self, *args, **kwargs) -> None:
-        pass
+class _StubApi(ElectricaApiClient):
+    """The real client with canned endpoint answers: only transport is stubbed."""
 
     async def async_login(self):
         return "synthetic-token"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import date, timedelta
 from typing import Any
@@ -13,15 +14,7 @@ from aioelectricaromania import (
     ElectricaError,
     PointData,
 )
-from aioelectricaromania.parser import (
-    apply_hierarchy,
-    parse_contract,
-    parse_convention,
-    parse_invoices,
-    parse_meter,
-    parse_payments,
-    parse_readings,
-)
+from aioelectricaromania.parser import parse_invoices, parse_payments
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
@@ -161,12 +154,11 @@ class ElectricaCoordinator(DataUpdateCoordinator[dict[str, PointData]]):
         failed_clients: set[str] = set()
         for code in client_codes:
             try:
-                invoices_by_client[code] = parse_invoices(
-                    await api.async_get_invoices(code)
+                invoices, payments = await asyncio.gather(
+                    api.async_get_invoices(code), api.async_get_payments(code)
                 )
-                payments_by_client[code] = parse_payments(
-                    await api.async_get_payments(code)
-                )
+                invoices_by_client[code] = parse_invoices(invoices)
+                payments_by_client[code] = parse_payments(payments)
             except ElectricaAuthError:
                 raise
             except ElectricaError as err:
@@ -215,27 +207,7 @@ class ElectricaCoordinator(DataUpdateCoordinator[dict[str, PointData]]):
         payments_by_client: dict[str, Any],
     ) -> PointData:
         """Fetch everything for one consumption point."""
-        data = PointData(
-            nlc=point.nlc,
-            client_code=point.client_code,
-            address=point.address,
-        )
-        apply_hierarchy(data, hierarchy)
-
-        data.contract = parse_contract(await api.async_get_contract(point.nlc))
-        meter = parse_meter(await api.async_get_meter_list(point.nlc))
-        data.meter_serial = meter.get("meter_serial")
-        # meter-list is authoritative for the PAC window; the hierarchy is
-        # only a fallback (applied above).
-        data.pac_start = meter.get("pac_start") or data.pac_start
-        data.pac_end = meter.get("pac_end") or data.pac_end
-        data.pac_available = bool(meter.get("pac_available"))
-
-        data.readings = parse_readings(
-            await api.async_get_readings(point.client_code, point.nlc)
-        )
-        data.convention = parse_convention(await api.async_get_convention(point.nlc))
-
+        data = await api.async_get_point(point, hierarchy)
         all_invoices = invoices_by_client.get(point.client_code) or []
         # Invoices carry the NLC they belong to; when several NLCs share a
         # client code, keep only this point's (fall back to all if unset).
