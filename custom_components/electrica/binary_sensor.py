@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from aioelectricaromania import PointData
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
@@ -28,7 +29,6 @@ from homeassistant.util import dt as dt_util
 
 from .coordinator import ElectricaConfigEntry, ElectricaCoordinator
 from .entity import ElectricaPointEntity
-from .models import PointData
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ BINARY_SENSORS: tuple[ElectricaBinaryDescription, ...] = (
         key="overdue",
         translation_key="overdue",
         device_class=BinarySensorDeviceClass.PROBLEM,
-        value_fn=lambda p: bool(p.unpaid_invoices),
+        value_fn=lambda p: bool(p.overdue_invoices(dt_util.now().date())),
         attrs_fn=lambda p: {
             "amount_due": p.amount_due,
             "unpaid_invoices": len(p.unpaid_invoices),

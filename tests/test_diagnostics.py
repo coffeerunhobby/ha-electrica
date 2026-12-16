@@ -24,7 +24,7 @@ from custom_components.electrica.diagnostics import (  # noqa: E402
     TO_REDACT_ENTRY,
     async_get_config_entry_diagnostics,
 )
-from custom_components.electrica.models import (  # noqa: E402
+from aioelectricaromania import (  # noqa: E402
     Invoice,
     PointData,
     Reading,

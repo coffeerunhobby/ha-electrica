@@ -23,8 +23,9 @@ import logging
 from datetime import date
 from typing import TYPE_CHECKING, Any
 
+from aioelectricaromania import Reading, to_date, to_float
+
 from .const import STORAGE_KEY_READINGS, STORAGE_VERSION
-from .models import Reading, to_date, to_float
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

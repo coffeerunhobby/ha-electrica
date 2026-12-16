@@ -10,6 +10,12 @@ import logging
 from typing import Any
 
 import voluptuous as vol
+from aioelectricaromania import (
+    ElectricaApiClient,
+    ElectricaAuthError,
+    ElectricaConnectionError,
+    ElectricaError,
+)
 from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
@@ -27,12 +33,6 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .api import (
-    ElectricaApiClient,
-    ElectricaAuthError,
-    ElectricaConnectionError,
-    ElectricaError,
-)
 from .const import (
     CONF_UPDATE_INTERVAL,
     DEFAULT_UPDATE_INTERVAL_HOURS,
@@ -240,13 +240,12 @@ class ElectricaOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         entry = self.config_entry
         if user_input is not None:
-            self.hass.config_entries.async_update_entry(
-                entry,
-                data={
-                    **entry.data,
-                    CONF_UPDATE_INTERVAL: int(user_input[CONF_UPDATE_INTERVAL]),
-                },
-            )
+            data = {
+                **entry.data,
+                CONF_UPDATE_INTERVAL: int(user_input[CONF_UPDATE_INTERVAL]),
+            }
+            if self.hass.config_entries.async_update_entry(entry, data=data):
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
             return self.async_create_entry(title="", data={})
 
         return self.async_show_form(

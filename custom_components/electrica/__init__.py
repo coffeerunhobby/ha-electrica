@@ -47,7 +47,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ElectricaConfigEntry) ->
 
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
 
 
@@ -64,10 +63,3 @@ async def async_remove_entry(
 ) -> None:
     """Delete locally stored readings and the encryption key on removal."""
     await ElectricaReadingStore(hass, entry.entry_id).async_remove()
-
-
-async def _async_reload_entry(hass: HomeAssistant, entry: ElectricaConfigEntry) -> None:
-    """Reload only when the tunable settings actually changed."""
-    coordinator = entry.runtime_data
-    if coordinator is None or coordinator.settings_changed():
-        await hass.config_entries.async_reload(entry.entry_id)

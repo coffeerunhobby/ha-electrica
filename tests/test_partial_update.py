@@ -16,7 +16,7 @@ pytest.importorskip("homeassistant")
 from homeassistant.config_entries import ConfigEntryState  # noqa: E402
 from homeassistant.core import HomeAssistant  # noqa: E402
 
-from custom_components.electrica.api import ElectricaConnectionError  # noqa: E402
+from aioelectricaromania import ElectricaConnectionError  # noqa: E402
 from custom_components.electrica.const import DOMAIN  # noqa: E402
 
 from .test_integration_setup import HIERARCHY, NLC, _StubApi, entry  # noqa: E402,F401

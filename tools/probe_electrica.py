@@ -1,7 +1,7 @@
 """Local dev probe for the Electrica România API client.
 
-Runs the *real* ``custom_components/electrica/api.py`` against api.myelectrica.ro
-outside Home Assistant, so the login + endpoint shapes can be verified with a
+Runs the real ``aioelectricaromania`` library against api.myelectrica.ro outside Home
+Assistant (``pip install aioelectricaromania``, or a checkout on ``PYTHONPATH``), so the login + endpoint shapes can be verified with a
 real account. Development tool only — not shipped to Home Assistant.
 
 Credentials come from ``tools/.electrica_creds.json`` (git-ignored):
@@ -24,42 +24,17 @@ Pass ``--raw`` to disable masking (avoid unless strictly necessary).
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 import json
 import os
 import re
 import sys
-import types
+
+from aioelectricaromania import ElectricaApiClient
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-PKG_DIR = os.path.join(ROOT, "custom_components", "electrica")
 CREDS_FILE = os.path.join(HERE, ".electrica_creds.json")
 RAW_FILE = os.path.join(HERE, ".electrica_raw.json")
 
-
-def _load_api() -> types.ModuleType:
-    """Load const + api from the integration without importing Home Assistant."""
-    pkg_name = "electricaprobe"
-    pkg = types.ModuleType(pkg_name)
-    pkg.__path__ = [PKG_DIR]
-    sys.modules[pkg_name] = pkg
-
-    def _load(mod_name: str) -> types.ModuleType:
-        spec = importlib.util.spec_from_file_location(
-            f"{pkg_name}.{mod_name}", os.path.join(PKG_DIR, f"{mod_name}.py")
-        )
-        assert spec and spec.loader
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[f"{pkg_name}.{mod_name}"] = module
-        spec.loader.exec_module(module)
-        return module
-
-    _load("const")
-    return _load("api")
-
-
-api = _load_api()
 
 # ── Redaction ───────────────────────────────────────────────────────────────
 # Keys whose values are personal data. Matched case-insensitively as substrings.
@@ -161,7 +136,7 @@ def _pick(label: str | None) -> dict:
 
 
 def _client(account: dict):
-    return api.ElectricaApiClient(account["username"], account["password"])
+    return ElectricaApiClient(account["username"], account["password"])
 
 
 async def _cmd_login(label: str | None) -> None:
@@ -184,7 +159,7 @@ async def _cmd_hierarchy(label: str | None, raw: bool) -> None:
         print(shape(data))
         print("\n── hierarchy (redacted) ──")
         print(json.dumps(redact(data, enabled=not raw), indent=2, ensure_ascii=False)[:3000])
-        points = api.ElectricaApiClient.extract_points(data)
+        points = ElectricaApiClient.extract_points(data)
         print(f"\nconsumption points found: {len(points)}")
         for point in points:
             print(

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 
+from aioelectricaromania import ElectricaConnectionError, ElectricaError
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -27,7 +28,6 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .api import ElectricaConnectionError, ElectricaError
 from .const import DOMAIN
 from .coordinator import ElectricaConfigEntry, ElectricaCoordinator
 from .entity import ElectricaPointEntity
@@ -175,19 +175,16 @@ class ElectricaSubmitReadingButton(ElectricaPointEntity, ButtonEntity):
                 self._nlc, point.pac_end, index, dt_util.now().isoformat()
             )
             submitted = True
-            _LOGGER.info("Submitted self-read index to Electrica for NLC %s", self._nlc)
+            _LOGGER.info("Submitted the self-read index to Electrica")
         elif already:
             _LOGGER.info(
-                "Index recorded locally for NLC %s; already submitted for the "
-                "window ending %s",
-                self._nlc,
+                "Index recorded locally; already submitted for the window ending %s",
                 point.pac_end,
             )
         else:
             _LOGGER.info(
-                "Index recorded locally for NLC %s; the self-reading window is "
-                "closed so nothing was sent to Electrica",
-                self._nlc,
+                "Index recorded locally; the self-reading window is closed so "
+                "nothing was sent to Electrica"
             )
 
         await store.async_save()

@@ -1,3 +1,5 @@
 # Pulls pytest plus a matching Home Assistant, enabling the full suite.
-# The pure parser tests run even without a working HA install.
+# The client, parser and their tests live in the aioelectricaromania library.
 pytest-homeassistant-custom-component
+# The integration's own requirement (manifest.json); keep the pins in step.
+aioelectricaromania==1.0.2

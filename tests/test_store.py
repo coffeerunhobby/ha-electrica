@@ -7,12 +7,14 @@ from __future__ import annotations
 
 from datetime import date
 
-from ._loader import load
+import pytest
 
-models = load("models")
-store = load("store")
+pytest.importorskip("homeassistant")
 
-Reading = models.Reading
+from aioelectricaromania import Reading  # noqa: E402
+
+from custom_components.electrica import store  # noqa: E402
+
 
 
 def _official(day: date, index: float) -> "Reading":

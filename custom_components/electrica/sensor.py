@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 from typing import Any
 
+from aioelectricaromania import PointData
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -28,7 +29,6 @@ from homeassistant.util import dt as dt_util
 from .const import CURRENCY_RON
 from .coordinator import ElectricaConfigEntry, ElectricaCoordinator
 from .entity import ElectricaPointEntity
-from .models import PointData
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,6 +60,10 @@ def _next_due_date(point: PointData) -> date | None:
     return min(dated, key=lambda inv: inv.due_date).due_date
 
 
+def _today() -> date:
+    return dt_util.now().date()
+
+
 def _due_datetime(point: PointData) -> datetime | None:
     """:func:`_next_due_date` as a timezone-aware datetime.
 
@@ -74,7 +78,7 @@ def _due_datetime(point: PointData) -> datetime | None:
 
 
 def _due_icon(point: PointData) -> str:
-    return "mdi:calendar-alert" if point.unpaid_invoices else "mdi:calendar-clock"
+    return "mdi:calendar-alert" if point.overdue_invoices(_today()) else "mdi:calendar-clock"
 
 
 def _invoice_attrs(point: PointData) -> dict[str, Any]:
@@ -168,7 +172,7 @@ SENSORS: tuple[ElectricaSensorDescription, ...] = (
         key="overdue",
         translation_key="overdue",
         icon="mdi:alert-circle-outline",
-        value_fn=lambda p: "yes" if p.unpaid_invoices else "no",
+        value_fn=lambda p: "yes" if p.overdue_invoices(_today()) else "no",
     ),
     ElectricaSensorDescription(
         key="meter_index",

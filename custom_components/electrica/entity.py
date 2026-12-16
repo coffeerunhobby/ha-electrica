@@ -14,11 +14,11 @@ needs ``_init_point`` to have been called.
 
 from __future__ import annotations
 
+from aioelectricaromania import PointData
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 
 from .const import ATTRIBUTION, DOMAIN, MANUFACTURER, MODEL
 from .coordinator import ElectricaConfigEntry, ElectricaCoordinator
-from .models import PointData
 
 
 class ElectricaPointEntity:

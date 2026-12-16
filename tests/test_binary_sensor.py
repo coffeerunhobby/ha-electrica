@@ -6,7 +6,8 @@ device classes and icons instead. All data here is SYNTHETIC.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
+from unittest.mock import patch
 
 import pytest
 
@@ -17,7 +18,7 @@ from homeassistant.components.binary_sensor import (  # noqa: E402
 )
 
 from custom_components.electrica.binary_sensor import BINARY_SENSORS  # noqa: E402
-from custom_components.electrica.models import Invoice, PointData  # noqa: E402
+from aioelectricaromania import Invoice, PointData  # noqa: E402
 from custom_components.electrica.sensor import (  # noqa: E402
     SENSORS,
     _due_datetime,
@@ -53,9 +54,17 @@ def test_overdue_uses_the_problem_device_class():
     assert _binary("overdue").device_class is BinarySensorDeviceClass.PROBLEM
 
 
-def test_overdue_reflects_unpaid_invoices():
-    assert _binary("overdue").value_fn(_point(unpaid=15.15)) is True
-    assert _binary("overdue").value_fn(_point(unpaid=0.0)) is False
+@pytest.mark.parametrize(
+    ("day", "unpaid", "overdue"),
+    [("2026-07-29", 15.15, False), ("2026-07-30", 15.15, True), ("2026-07-30", 0.0, False)],
+)
+def test_overdue_means_unpaid_after_the_due_date(day, unpaid, overdue):
+    point = _point(unpaid=unpaid)
+    text = next(d for d in SENSORS if d.key == "overdue")
+    with patch("homeassistant.util.dt.now", return_value=datetime.fromisoformat(day)):
+        assert _binary("overdue").value_fn(point) is overdue
+        assert text.value_fn(point) == ("yes" if overdue else "no")
+        assert _due_icon(point) == ("mdi:calendar-alert" if overdue else "mdi:calendar-clock")
 
 
 def test_overdue_attributes_carry_the_amount():
@@ -83,10 +92,6 @@ def test_due_date_timestamp_handles_missing_dates():
     assert _due_datetime(_point(unpaid=15.15, due=None)) is None
     assert _due_datetime(PointData(nlc=NLC, client_code=NLC)) is None
 
-
-def test_due_icon_flags_an_unpaid_invoice():
-    assert _due_icon(_point(unpaid=15.15)) == "mdi:calendar-alert"
-    assert _due_icon(_point(unpaid=0.0)) == "mdi:calendar-clock"
 
 
 def test_plain_due_date_reports_the_next_deadline_as_iso_text():

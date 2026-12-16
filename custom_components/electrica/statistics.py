@@ -17,6 +17,7 @@ import logging
 from datetime import datetime, timedelta
 from itertools import pairwise
 
+from aioelectricaromania import Reading
 from homeassistant.components.recorder.models import StatisticData, StatisticMetaData
 from homeassistant.components.recorder.statistics import async_add_external_statistics
 from homeassistant.const import UnitOfEnergy
@@ -24,7 +25,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .models import Reading
 
 _LOGGER = logging.getLogger(__name__)
 

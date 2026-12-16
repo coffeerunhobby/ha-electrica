@@ -10,6 +10,8 @@ Payload shapes mirror what api.myelectrica.ro returns. All values are SYNTHETIC.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -23,7 +25,7 @@ from pytest_homeassistant_custom_component.common import (  # noqa: E402
     MockConfigEntry,
 )
 
-from custom_components.electrica.api import ElectricaApiClient  # noqa: E402
+from aioelectricaromania import ElectricaApiClient  # noqa: E402
 from custom_components.electrica.const import (  # noqa: E402
     CONF_UPDATE_INTERVAL,
     DOMAIN,
@@ -198,6 +200,9 @@ async def loaded(hass: HomeAssistant, entry: MockConfigEntry):
 async def test_the_integration_sets_up(loaded):
     entry = loaded
     assert entry.state is ConfigEntryState.LOADED
+    # Signing in again reloads the entry itself; Home Assistant 2026.12 objects
+    # to an update listener doing it too.
+    assert not entry.update_listeners
 
 
 async def test_every_platform_produces_its_entities(hass, loaded):
@@ -259,3 +264,16 @@ async def test_unload_is_clean(hass, loaded):
     assert await hass.config_entries.async_unload(loaded.entry_id)
     await hass.async_block_till_done()
     assert loaded.state is ConfigEntryState.NOT_LOADED
+
+
+def test_the_library_is_pinned_at_the_integration_version():
+    """aioelectricaromania and the integration release under one version number."""
+    root = Path(__file__).parent.parent
+    manifest = json.loads((root / "custom_components/electrica/manifest.json").read_text("utf-8"))
+    pins = [
+        line
+        for line in (root / "requirements_test.txt").read_text("utf-8").splitlines()
+        if line.startswith("aioelectricaromania")
+    ]
+    assert manifest["requirements"] == [f"aioelectricaromania=={manifest['version']}"]
+    assert pins == manifest["requirements"]

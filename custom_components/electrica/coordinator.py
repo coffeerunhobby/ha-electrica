@@ -6,28 +6,14 @@ import logging
 from datetime import date, timedelta
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from homeassistant.util import dt as dt_util
-
-from .api import (
+from aioelectricaromania import (
     ElectricaApiClient,
     ElectricaAuthError,
     ElectricaConnectionError,
     ElectricaError,
+    PointData,
 )
-from .const import (
-    CONF_UPDATE_INTERVAL,
-    DEFAULT_UPDATE_INTERVAL_HOURS,
-    DOMAIN,
-)
-from .crypto import ElectricaCipher, is_encrypted
-from .models import PointData
-from .parser import (
+from aioelectricaromania.parser import (
     apply_hierarchy,
     parse_contract,
     parse_convention,
@@ -36,6 +22,20 @@ from .parser import (
     parse_payments,
     parse_readings,
 )
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CONF_UPDATE_INTERVAL,
+    DEFAULT_UPDATE_INTERVAL_HOURS,
+    DOMAIN,
+)
+from .crypto import ElectricaCipher, is_encrypted
 from .statistics import async_update_consumption_statistics
 from .store import ElectricaReadingStore, merge_readings
 
@@ -67,14 +67,6 @@ class ElectricaCoordinator(DataUpdateCoordinator[dict[str, PointData]]):
         self.api: ElectricaApiClient | None = None
         # Locally recorded readings + which PAC windows were submitted.
         self.reading_store: ElectricaReadingStore | None = None
-
-    def settings_changed(self) -> bool:
-        current = int(
-            self.config_entry.data.get(
-                CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_HOURS
-            )
-        )
-        return current != self._interval_hours
 
     async def _async_password(self) -> str:
         """Return the account password, decrypting it when stored encrypted."""

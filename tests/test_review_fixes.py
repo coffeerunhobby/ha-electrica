@@ -51,7 +51,7 @@ async def test_a_failed_update_retries_soon_then_the_interval_returns(
     assert normal == timedelta(hours=6)
 
     async def down(*_args, **_kwargs):
-        from custom_components.electrica.api import ElectricaConnectionError
+        from aioelectricaromania import ElectricaConnectionError
 
         raise ElectricaConnectionError("Electrica did not answer in time")
 
@@ -82,29 +82,6 @@ def test_statistics_metadata_declares_the_unit_class_where_known():
 
 
 @pytest.mark.parametrize(
-    ("response", "accepted"),
-    [
-        (None, False),
-        ({"error": True, "message": "Index invalid"}, False),
-        ({"status": "1", "httpCode": "500", "body": {}}, False),
-        ({"status": "1", "httpCode": "200", "body": {"response": {}}}, True),
-    ],
-)
-async def test_a_submission_counts_only_when_electrica_confirms_it(response, accepted):
-    from unittest.mock import AsyncMock, MagicMock
-
-    from custom_components.electrica.api import ElectricaApiClient, ElectricaError
-
-    api = ElectricaApiClient("user@example.com", "synthetic-password", session=MagicMock())
-    api._post = AsyncMock(return_value=response)
-    if accepted:
-        assert await api.async_set_index(NLC, "SYNTH-METER", "1.8.0", 800) == response
-    else:
-        with pytest.raises(ElectricaError):
-            await api.async_set_index(NLC, "SYNTH-METER", "1.8.0", 800)
-
-
-@pytest.mark.parametrize(
     ("error", "message"),
     [("rejected", "did not accept the reading"), ("timeout", "may still have arrived")],
 )
@@ -116,7 +93,7 @@ async def test_a_failed_submission_is_not_recorded_as_sent(
     from homeassistant.exceptions import HomeAssistantError
     from homeassistant.util import dt as dt_util
 
-    from custom_components.electrica.api import ElectricaConnectionError, ElectricaError
+    from aioelectricaromania import ElectricaConnectionError, ElectricaError
 
     coordinator = loaded.runtime_data
     point = coordinator.data[NLC]

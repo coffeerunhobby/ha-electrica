@@ -21,7 +21,7 @@ from pytest_homeassistant_custom_component.common import (  # noqa: E402
     MockConfigEntry,
 )
 
-from custom_components.electrica.api import ElectricaAuthError  # noqa: E402
+from aioelectricaromania import ElectricaAuthError  # noqa: E402
 from custom_components.electrica.const import (  # noqa: E402
     CONF_UPDATE_INTERVAL,
     DOMAIN,
@@ -54,7 +54,7 @@ def _mock_api() -> AsyncMock:
 def _patch_api(api: AsyncMock):
     # extract_points is a classmethod on the real class, so the patched class
     # must delegate to it rather than mock it away.
-    from custom_components.electrica.api import ElectricaApiClient
+    from aioelectricaromania import ElectricaApiClient
 
     factory = lambda *a, **kw: api  # noqa: E731
     factory.extract_points = ElectricaApiClient.extract_points
@@ -209,3 +209,16 @@ async def test_reconfigure_redisplays_its_own_form_on_bad_password(
     assert result["errors"] == {"base": "invalid_auth"}
     # The stored (encrypted or old) password is untouched.
     assert entry.data[CONF_PASSWORD] == "old-password"
+
+
+async def test_a_changed_interval_reloads_the_entry_once(hass: HomeAssistant) -> None:
+    entry = _entry()
+    entry.add_to_hass(hass)
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        for hours in (12, 12):  # the second save changes nothing
+            result = await hass.config_entries.options.async_init(entry.entry_id)
+            await hass.config_entries.options.async_configure(
+                result["flow_id"], {CONF_UPDATE_INTERVAL: hours}
+            )
+    assert entry.data[CONF_UPDATE_INTERVAL] == 12
+    reload.assert_called_once_with(entry.entry_id)

@@ -24,7 +24,7 @@ from custom_components.electrica.button import (  # noqa: E402
     ElectricaSubmitReadingButton,
 )
 from custom_components.electrica.const import DOMAIN  # noqa: E402
-from custom_components.electrica.models import PointData  # noqa: E402
+from aioelectricaromania import PointData  # noqa: E402
 from custom_components.electrica.number import ElectricaReadingNumber  # noqa: E402
 from custom_components.electrica.sensor import SENSORS, ElectricaSensor  # noqa: E402
 
